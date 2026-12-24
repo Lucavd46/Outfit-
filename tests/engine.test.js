@@ -19,3 +19,15 @@ test('filename suggestions',()=>{assert.equal(infer('Jean baggy.jpg').category,'
 test('connected matte preserves enclosed white print',()=>{const p=new Uint8ClampedArray(100).fill(255);for(const i of [6,7,8,11,13,16,17,18])p[i*4]=0;assert.ok(mask(p,5,5));assert.equal(p[3],0);assert.equal(p[51],255)});
 test('uniform photo left intact',()=>assert.equal(mask(new Uint8ClampedArray(100).fill(255),5,5),false));
 test('stylist filters and anchors only available items',()=>{const w=[{...wardrobe[6],name:'Nike TN Atlanta roses'}];const r=parseRequest('Soirée en jogging avec mes TN Atlanta',w);assert.equal(r.locks.shoes,'s1');assert.equal(r.config.occasion,'soirée');assert.equal(r.config.bottomType,'Jogging baggy');assert.ok(parseRequest('TN Atlanta',[]).error)});
+import {editLook} from '../src/look.js';
+test('change one piece and preserve the rest',()=>{
+ const o=generate(wardrobe,{bottomType:'Jean baggy'})[0];
+ const edit=editLook('change le bas pour un jogging',o,wardrobe,{}, {},{});
+ assert.equal(edit.look.items.bottom.id,'b3');
+ for(const k of ['top','outer','shoes'])assert.equal(edit.look.items[k],o.items[k]);
+ assert.ok(editLook('change le bas',o,wardrobe,{}, {bottom:'b1'},{}).error);
+});
+test('remove only the jacket',()=>{
+ const o=generate(wardrobe,{outer:'required'})[0];
+ assert.equal(editLook('enlève la veste',o,wardrobe,{}, {},{}).look.items.outer,null);
+});

@@ -39,3 +39,6 @@ Le moteur de classement est déterministe et sans dépendances. Les scores sont 
 
 ## V0.2
 Le styliste local interprète des commandes simples en français (« soirée avec un jogging », « sans veste », « TN Atlanta », « full black ») et conserve les verrous actifs. Les palettes sont des préférences. Ce moteur à règles ne comprend pas les demandes libres complexes. Les noms de fichiers suggèrent une catégorie. Le détourage optionnel s'applique aux fonds unis contrastés et permet de restaurer la photo redimensionnée. L'import JSON récupère également les tenues et préférences. Tester avec Node 24, puis lancer le parcours mobile via GitHub Actions.
+
+## V0.3
+Le Studio propose des croquis assis et debout en plus du mode à plat. Le PNG reprend la vue sélectionnée. Les croquis donnent une approximation des couleurs et volumes, sans simuler les détails, les logos ou la taille réelle. Les commandes « change le haut », « remplace le bas par un jogging » et « enlève la veste » préservent les autres pièces et les verrous.

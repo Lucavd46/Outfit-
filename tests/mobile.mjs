@@ -39,6 +39,18 @@ try {
  await page.locator('.variant').first().waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await mkdir('screenshots',{recursive:true});
+ for(const pose of ['standing','seated']){
+  await page.locator('[data-pose='+pose+']').click();
+  await page.locator('#look').waitFor();
+  assert.ok(await page.locator('#look').evaluate(c=>c.toDataURL().length>15000));
+  await page.screenshot({path:'screenshots/'+pose+'.png',fullPage:true});
+ }
+ const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-action=export-fit]').click()]);
+ assert.equal(download.suggestedFilename(),'fit-seated.png');
+ await page.locator('#request').fill('Change le haut');
+ await page.locator('#stylist button').click();
+ assert.match(await page.locator('#reply').innerText(),/restent en place/);
+ await page.locator('[data-pose=flat]').click();
  await page.screenshot({path:'screenshots/mobile-studio.png',fullPage:true});
  assert.deepEqual(errors,[]);
  console.log('Mobile: dressing, photo, génération, verrouillage, swap, sauvegarde, persistance, viewport OK.');
