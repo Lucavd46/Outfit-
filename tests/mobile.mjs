@@ -23,6 +23,17 @@ try {
   await page.getByRole('button',{name:'Enregistrer la pièce'}).click();
   await page.locator('dialog').waitFor({state:'hidden'});
  }
+ const picker=page.waitForEvent('filechooser');
+ await page.locator('[data-action=match]').click();
+ await (await picker).setFiles(['icon.png','icon-192.png']);
+ await page.locator('[data-mapping="0"]').selectOption({label:'Tee blanc'});
+ await page.locator('[data-mapping="1"]').selectOption({label:'Tee blanc'});
+ assert.ok(await page.locator('#confirm-map').isDisabled());
+ await page.locator('[data-mapping="1"]').selectOption({label:'Baggy bleu'});
+ await page.locator('#confirm-map').click();
+ await page.locator('dialog').waitFor({state:'hidden'});
+ assert.equal(await page.locator('.garment').count(),7);
+ assert.equal(await page.locator('.garment img').count(),3);
  await page.locator('#nav').getByRole('button',{name:'Studio'}).click();
  await page.locator('[data-anchor=shoes]').selectOption({label:'TN rose'});
  assert.equal(await page.locator('.variant').count(),5);
@@ -52,6 +63,15 @@ try {
  assert.match(await page.locator('#reply').innerText(),/restent en place/);
  await page.locator('[data-pose=flat]').click();
  await page.screenshot({path:'screenshots/mobile-studio.png',fullPage:true});
+ await page.locator('[data-page=week]').click();
+ await page.locator('[data-action=plan]').click();
+ assert.equal(await page.locator('[data-day]').count(),7);
+ await page.reload();
+ await page.locator('[data-day]').first().waitFor();
+ assert.equal(await page.locator('[data-day]').count(),7);
+ await page.screenshot({path:'screenshots/week.png',fullPage:true});
+ await page.locator('[data-wear]').first().click();
+ await page.locator('.variant').first().waitFor();
  assert.deepEqual(errors,[]);
  console.log('Mobile: dressing, photo, génération, verrouillage, swap, sauvegarde, persistance, viewport OK.');
 } finally {await browser?.close();server.kill()}

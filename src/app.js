@@ -1,3 +1,4 @@
+import {dates,planWeek,resolveLook,suggest} from './week.js';
 import {drawLook,editLook} from './look.js';
 import {cutout,infer,parseRequest} from './studio.js';
 import {slots,labels,colors,generate,alternatives,scoreOutfit} from './engine.js';
@@ -40,15 +41,80 @@ function studio(){
  const o=current(),available=state.wardrobe.filter(g=>g.status==='available'&&g.confirmed!==false);
  return '<div class="intro"><div><div class="eyebrow">FIT STUDIO</div><h1>Ton prochain fit.</h1><p class="muted">Compose, affine et sauvegarde à partir de tes propres vêtements.</p></div><button class="primary" data-action="generate">Générer les looks</button></div><form id="stylist"><label for="request">Styliste</label><input id="request" required placeholder="Change le bas pour un jogging" maxlength="160"><button class="accent">Composer</button></form><p id="reply" role="status"></p><div class="studio"><section class="panel"><div class="stage"><div class="stage-head"><span>APERÇU</span>'+(o?'<div class="score">'+o.score+'<span> / 100</span></div>':'')+'</div>'+(o?preview(o):'<div class="empty"><div class="empty-mark">+</div><h2>Ton studio commence ici.</h2><p>Ajoute au moins un haut, un bas et une paire de sneakers pour créer ta première tenue.</p><button class="primary" data-page="wardrobe">Ouvrir mon dressing</button></div>')+'</div>'+(o?'<div class="variants">'+results.map((r,i)=>'<button class="variant '+(i===active?'selected':'')+'" data-variant="'+i+'"><b>'+r.score+'</b>'+esc(r.label)+'</button>').join('')+'</div><p class="muted">'+o.reasons.map(esc).join(' · ')+' · Score estimatif</p><div class="actions"><button data-action="undo" '+(!history.length?'disabled':'')+'>Annuler</button><button data-action="redo" '+(!future.length?'disabled':'')+'>Rétablir</button><button data-action="save" class="accent">Sauvegarder</button><button data-action="compare">Comparer</button><button data-action="export-fit">Image PNG</button></div>':'')+'</section><section class="panel controls"><div class="row"><h2>Configurer</h2><button data-action="reset">Réinitialiser</button></div><div class="two">'+select('occasion','Occasion',occasions.map(v=>[v,v[0].toUpperCase()+v.slice(1)]))+select('style','Style',[['auto','Automatique'],...styles.map(v=>[v,v])])+'</div>'+select('palette','Palette',[['auto','Automatique'],['neutral','Neutres'],['black','Full black'],['white','Full white']])+'<div class="two">'+select('topType','Haut',[['auto','Automatique'],...categories.top.map(v=>[v,v])])+select('bottomType','Bas',[['auto','Automatique'],...categories.bottom.map(v=>[v,v])])+'</div><label class="field">Sneakers imposées<select data-anchor="shoes">'+option('','Automatique',state.locks.shoes||'')+available.filter(g=>g.category==='shoes').map(g=>option(g.id,g.name,state.locks.shoes)).join('')+'</select></label>'+select('outer','Veste',[['auto','Automatique'],['none','Sans veste'],['required','Avec veste']])+select('creativity','Créativité',[['safe','Safe'],['balanced','Balanced'],['creative','Creative']])+'<button class="primary" data-action="generate">Régénérer</button><p class="muted">'+available.length+' pièces disponibles · Les photos restent sur cet appareil.</p></section></div>';
 }
+function weekPage(){
+ const days=dates();
+ const cards=days.map(day=>{
+  const look=resolveLook(state.week?.[day],state.wardrobe,state.config,state.memory);
+  const title=new Date(day+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'});
+  return '<article class="day"><h2>'+title+'</h2>'+(look?
+   '<canvas width="960" height="1320" data-day="'+day+'"></canvas><div class="pieces">'+Object.values(look.items).filter(Boolean).map(g=>'<div><i style="background:'+(colors[g.color]||'#ddd')+'"></i>'+esc(g.name)+'</div>').join('')+'</div><div class="actions"><button data-wear="'+day+'">Ouvrir</button><button data-reroll="'+day+'">Changer</button></div>':
+   '<p class="muted">'+(state.week?.[day]?'Pièce indisponible':'À planifier')+'</p>')+'</article>';
+ }).join('');
+ return '<div class="intro"><div><h1>Ma semaine.</h1><p class="muted">Les 7 prochains jours · Les nouvelles tenues suivent les filtres et verrous du Studio.</p></div><button class="primary" data-action="plan">Compléter la semaine</button></div><div class="week">'+cards+'</div>';
+}
+
+function updateWeek(day=null){
+ const days=dates();
+ const next=planWeek(state,days,day);
+ if(day&&JSON.stringify(next[day])===JSON.stringify(state.week?.[day]))return notify('Aucune autre combinaison disponible avec ces filtres.');
+ if(days.some(d=>!next[d]))return notify('Vérifie tes pièces disponibles et les verrous du Studio.');
+ state.week=next;save();render();
+}
+
+async function matchPhotos(files){
+ if(!files.length)return;
+ const targets=state.wardrobe.filter(g=>!g.image);
+ if(!targets.length)return notify('Toutes les fiches ont déjà une photo.');
+ const rows=[];
+ show('<h2>Association des photos</h2><p id="progress"></p><button data-close>Annuler</button>');
+ const progress=$('#progress');
+ let skipped=0;
+ for(const file of files){
+  if(!progress.isConnected)return;
+  progress.textContent='Préparation de la photo '+(rows.length+skipped+1)+' sur '+files.length;
+  try{
+   const p=await photo(file);
+   rows.push({image:p.image,name:file.name,id:suggest(file.name,targets)});
+  }catch{skipped++}
+ }
+ if(!progress.isConnected)return;
+ const choices=targets.map(g=>option(g.id,g.name,'')).join('');
+ show('<h2>Associer les photos</h2><p>Vérifie les suggestions avant de valider. Seules les pièces sans photo sont proposées.</p>'+
+ (skipped?'<p>'+skipped+' fichier(s) illisible(s) ou trop volumineux.</p>':'')+
+ rows.map((r,i)=>'<label class="mapping"><img src="'+r.image+'" alt=""><span>'+esc(r.name)+'<select data-mapping="'+i+'"><option value="">Ignorer</option>'+choices+'</select></span></label>').join('')+
+ '<div class="batch-actions"><p role="status" id="batch-status"></p><button data-close>Annuler</button> <button class="primary" id="confirm-map">Associer</button></div>');
+ const selects=[...dialog.querySelectorAll('[data-mapping]')];
+ const status=$('#batch-status'),confirm=$('#confirm-map');
+ function validate(){
+  const ids=selects.map(el=>el.value).filter(Boolean);
+  const duplicate=new Set(ids).size!==ids.length;
+  status.textContent=duplicate?'Une seule photo par pièce.':ids.length+' association(s) sur '+rows.length;
+  confirm.disabled=duplicate||!ids.length;
+ }
+ selects.forEach((select,i)=>{select.value=rows[i].id;select.onchange=validate});
+ validate();
+ confirm.onclick=async()=>{
+  validate();if(confirm.disabled)return;
+  const links=new Map(selects.filter(s=>s.value).map(s=>[s.value,rows[Number(s.dataset.mapping)].image]));
+  const next=state.wardrobe.map(g=>links.has(g.id)&&!g.image?{...g,image:links.get(g.id),reference:false}:g);
+  confirm.disabled=true;
+  try{
+   await persist({...state,wardrobe:next});
+   state.wardrobe=next;history=[];future=[];regen();close();render();notify(links.size+' photo(s) associée(s).');
+  }catch{status.textContent='Échec de la sauvegarde. Réessaie avec moins de photos.';confirm.disabled=false}
+ };
+}
+
 function wardrobe(){
  const list=state.wardrobe.filter(g=>(filterSlot==='all'||g.category===filterSlot)&&g.name.toLowerCase().includes(filtered.toLowerCase()));
- return '<div class="intro"><div><div class="eyebrow">DRESSING</div><h1>Mon dressing.</h1><p class="muted">'+state.wardrobe.length+' pièces enregistrées. Ajoute tes véritables vêtements.</p></div><div class="actions"><button data-action="add" class="primary">+ Ajouter une pièce</button><button data-action="multi">Importer des photos</button><button data-action="restore">Importer sauvegarde</button></div></div><div class="filters"><input aria-label="Rechercher" id="search" placeholder="Rechercher une pièce" value="'+esc(filtered)+'"><select id="category-filter" aria-label="Catégorie">'+option('all','Toutes les catégories',filterSlot)+slots.map(s=>option(s,labels[s],filterSlot)).join('')+'</select></div><div class="wardrobe-grid">'+list.map(g=>'<article class="garment"><div class="thumb">'+imageHTML(g)+'</div><h3>'+esc(g.name)+'</h3><span class="chip '+(g.status==='available'?'green':'')+'">'+esc(statuses[g.status])+'</span><div class="actions"><button data-edit="'+esc(g.id)+'">Modifier</button><button data-around="'+esc(g.id)+'" '+(g.status!=='available'?'disabled':'')+'>Composer</button></div></article>').join('')+'</div>'+(!list.length?'<div class="empty"><div class="empty-mark">+</div><h2>Aucun vêtement ici.</h2><p>Importe tes photos, puis vérifie leurs catégories et couleurs.</p><button class="primary" data-action="add">Ajouter un vêtement</button></div>':'');
+ return '<div class="intro"><div><div class="eyebrow">DRESSING</div><h1>Mon dressing.</h1><p class="muted">'+state.wardrobe.length+' pièces enregistrées. Ajoute tes véritables vêtements.</p></div><div class="actions"><button data-action="add" class="primary">+ Ajouter une pièce</button><button data-action="match">Associer des photos</button><button data-action="multi">Créer depuis des photos</button><button data-action="restore">Importer sauvegarde</button></div></div><div class="filters"><input aria-label="Rechercher" id="search" placeholder="Rechercher une pièce" value="'+esc(filtered)+'"><select id="category-filter" aria-label="Catégorie">'+option('all','Toutes les catégories',filterSlot)+slots.map(s=>option(s,labels[s],filterSlot)).join('')+'</select></div><div class="wardrobe-grid">'+list.map(g=>'<article class="garment"><div class="thumb">'+imageHTML(g)+'</div><h3>'+esc(g.name)+'</h3><span class="chip '+(g.status==='available'?'green':'')+'">'+esc(statuses[g.status])+'</span><div class="actions"><button data-edit="'+esc(g.id)+'">Modifier</button><button data-around="'+esc(g.id)+'" '+(g.status!=='available'?'disabled':'')+'>Composer</button></div></article>').join('')+'</div>'+(!list.length?'<div class="empty"><div class="empty-mark">+</div><h2>Aucun vêtement ici.</h2><p>Importe tes photos, puis vérifie leurs catégories et couleurs.</p><button class="primary" data-action="add">Ajouter un vêtement</button></div>':'');
 }
 function collection(){
  return '<div class="intro"><div><div class="eyebrow">FAVORIS</div><h1>Ma collection.</h1><p class="muted">Les outfits que tu as choisis.</p></div></div><div class="saved-grid">'+state.saved.map(o=>'<article class="panel"><div class="row"><h2>'+esc(o.label||'Outfit')+'</h2><span class="score">'+o.score+'</span></div>'+outfitHTML(o,false)+'<div class="actions"><button data-open="'+esc(o.key)+'">Ouvrir</button><button data-remove="'+esc(o.key)+'">Retirer</button></div></article>').join('')+'</div>'+(!state.saved.length?'<div class="empty"><h2>Ta collection est vide.</h2><p>Enregistre tes meilleurs outfits depuis le Studio.</p><button data-page="studio" class="primary">Créer un outfit</button></div>':'');
 }
 function render(){
- app.innerHTML=page==='wardrobe'?wardrobe():page==='collection'?collection():studio();
+ app.innerHTML=page==='week'?weekPage():page==='wardrobe'?wardrobe():page==='collection'?collection():studio();
+ if(page==='week')for(const c of app.querySelectorAll('[data-day]'))drawLook(c,resolveLook(state.week[c.dataset.day],state.wardrobe,state.config,state.memory).items,state.pose==='seated');
  if($('#look'))drawLook($('#look'),current().items,state.pose==='seated');
  document.querySelectorAll('#nav button').forEach(b=>{b.classList.toggle('active',b.dataset.page===page);if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
 }
@@ -92,6 +158,8 @@ async function exportFit(){
 function validGarment(g){return g&&typeof g.id==='string'&&g.id.length<200&&typeof g.name==='string'&&g.name.length<101&&slots.includes(g.category)&&categories[g.category].includes(g.type)&&Object.hasOwn(colors,g.color)&&Object.hasOwn(statuses,g.status)&&styles.includes(g.style)&&(!g.image||allowedImage(g.image))}
 function asGarment(g){return {id:g.id,name:g.name,category:g.category,type:g.type,color:g.color,style:g.style,status:g.status,image:g.image||'',original:allowedImage(g.original)?g.original:'',confirmed:g.confirmed!==false,occasions:Array.isArray(g.occasions)?g.occasions.filter(v=>occasions.includes(v)):[]}}
 async function importBackup(file){try{if(!file||file.size>100*1024*1024)throw Error('Fichier invalide ou trop volumineux.');const data=JSON.parse(await file.text());if(!Array.isArray(data.wardrobe)||!data.wardrobe.every(validGarment))throw Error('Sauvegarde FIT STUDIO invalide.');const map=new Map(state.wardrobe.map(g=>[g.id,g]));for(const g of data.wardrobe)map.set(g.id,asGarment(g));state.wardrobe=[...map.values()];
+ state.week??={};
+ for(const day of dates())if(!state.week[day]&&resolveLook(data.week?.[day],state.wardrobe,state.config,state.memory))state.week[day]=data.week[day];
  if(Array.isArray(data.saved))for(const entry of data.saved){
   if(!entry?.items)continue;
   const items=Object.fromEntries(slots.map(s=>[s,map.get(entry.items[s]?.id)||null]));
@@ -128,6 +196,12 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||booting)return;const d=b.dataset;
  if(d.close!==undefined){close();return}
  if(d.pose){state.pose=d.pose;save();render();return}
+ if(d.reroll){updateWeek(d.reroll);return}
+ if(d.wear){
+  const o=resolveLook(state.week?.[d.wear],state.wardrobe,state.config,state.memory);
+  if(!o)return notify('Tenue indisponible.');
+  checkpoint();state.locks={};results=[{...o,label:'Planning'}];active=0;changePage('studio');return;
+ }
  if(d.page){changePage(d.page);return}
  if(d.variant!==undefined){selectVariant(Number(d.variant));return}
  if(d.edit){editor(state.wardrobe.find(g=>g.id===d.edit));return}
@@ -137,10 +211,12 @@ document.addEventListener('click',async e=>{
  if(d.choose){let o=current(),s=d.slot;if(!o||state.locks[s])return;const g=d.choose==='none'?null:state.wardrobe.find(x=>x.id===d.choose&&x.status==='available'&&x.category===s);if(d.choose!=='none'&&!g)return;checkpoint();let items={...o.items,[s]:g};results[active]={...o,items,...scoreOutfit(items,state.config,state.memory),id:slots.map(k=>items[k]?.id||'-').join('|')};close();render();return}
  if(d.open){const saved=state.saved.find(o=>o.key===d.open);if(!saved)return;const items=Object.fromEntries(slots.map(s=>[s,state.wardrobe.find(g=>g.id===saved.items[s]?.id&&g.status==='available')||null]));if(slots.some(s=>saved.items[s]&&!items[s])||!items.top||!items.bottom||!items.shoes){notify('Une pièce de cet outfit est devenue indisponible.');return}checkpoint();state.locks={};results=[{...saved,items,...scoreOutfit(items,state.config,state.memory)}];active=0;changePage('studio');return}
  if(d.remove){state.saved=state.saved.filter(o=>o.key!==d.remove);save();render();return}
- if(b.id==='backup'){download(JSON.stringify({version:1,wardrobe:state.wardrobe,saved:state.saved,memory:state.memory},null,2),'fit-studio-backup.json','application/json');return}
+ if(b.id==='backup'){download(JSON.stringify({version:2,week:state.week,wardrobe:state.wardrobe,saved:state.saved,memory:state.memory},null,2),'fit-studio-backup.json','application/json');return}
  switch(d.action){
  case 'generate':doGenerate();break;
  case 'add':editor();break;
+ case 'plan':updateWeek();break;
+ case 'match':pickFiles('image/jpeg,image/png,image/webp,image/avif',true,matchPhotos);break;
  case 'multi':pickFiles('image/jpeg,image/png,image/webp,image/avif',true,nextPhoto);break;
  case 'restore':pickFiles('application/json,.json',false,files=>importBackup(files[0]));break;
  case 'reset':checkpoint();state.config={occasion:'daily',style:'auto',palette:'auto',topType:'auto',bottomType:'auto',outer:'auto',creativity:'balanced'};state.locks={};regen();save();render();break;
@@ -153,6 +229,6 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset.config){checkpoint();state.config[el.dataset.config]=el.value;regen();save();render()}else if(el.dataset.anchor){checkpoint();if(el.value)state.locks[el.dataset.anchor]=el.value;else delete state.locks[el.dataset.anchor];regen();save();render()}else if(el.id==='category-filter'){filterSlot=el.value;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='search'){filtered=e.target.value;const cursor=e.target.selectionStart;render();$('#search')?.focus();$('#search')?.setSelectionRange(cursor,cursor)}});
-window.addEventListener('hashchange',()=>{let p=location.hash.slice(1);if(['studio','wardrobe','collection'].includes(p)&&p!==page){page=p;render()}});
-try{const data=await load();if(data)state={...state,...data};regen();const p=location.hash.slice(1);if(['studio','wardrobe','collection'].includes(p))page=p;render()}catch(e){app.innerHTML='<p>Le stockage local est inaccessible. Vérifie les paramètres de ton navigateur puis recharge.</p>';console.error(e)}finally{booting=false}
+window.addEventListener('hashchange',()=>{let p=location.hash.slice(1);if(['studio','wardrobe','collection','week'].includes(p)&&p!==page){page=p;render()}});
+try{const data=await load();if(data)state={...state,...data};regen();const p=location.hash.slice(1);if(['studio','wardrobe','collection','week'].includes(p))page=p;render()}catch(e){app.innerHTML='<p>Le stockage local est inaccessible. Vérifie les paramètres de ton navigateur puis recharge.</p>';console.error(e)}finally{booting=false}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);

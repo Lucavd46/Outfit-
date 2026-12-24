@@ -42,3 +42,8 @@ Le styliste local interprète des commandes simples en français (« soirée ave
 
 ## V0.3
 Le Studio propose des croquis assis et debout en plus du mode à plat. Le PNG reprend la vue sélectionnée. Les croquis donnent une approximation des couleurs et volumes, sans simuler les détails, les logos ou la taille réelle. Les commandes « change le haut », « remplace le bas par un jogging » et « enlève la veste » préservent les autres pièces et les verrous.
+
+## V0.4
+Dans Dressing, « Associer des photos » relie un lot de fichiers aux fiches sans image. Un nom descriptif permet une suggestion si deux mots ou plus désignent une seule fiche. Vérifier les choix et valider. « Créer depuis des photos » reste réservé aux nouvelles pièces.
+
+Semaine planifie les sept prochains jours à partir des filtres du Studio. Le planning conserve les tenues valides, privilégie les pièces moins utilisées et autorise les répétitions si nécessaire. Changer remplace uniquement le jour sélectionné dans un planning complet. Les dates et identifiants sont enregistrés localement et inclus dans la sauvegarde JSON.

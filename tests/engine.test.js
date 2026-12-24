@@ -31,3 +31,23 @@ test('remove only the jacket',()=>{
  const o=generate(wardrobe,{outer:'required'})[0];
  assert.equal(editLook('enlève la veste',o,wardrobe,{}, {},{}).look.items.outer,null);
 });
+import {dates,planWeek,resolveLook,suggest} from '../src/week.js';
+test('seven local dates across a year boundary',()=>{
+ const days=dates(new Date(2026,11,30));assert.equal(days[6],'2027-01-05');
+});
+test('photo suggestions avoid duplicates and ambiguous names',()=>{
+ const w=[{id:'a',name:'Jean baggy noir'},{id:'b',name:'Jean baggy gris'}];
+ assert.equal(suggest('jean-noir.webp',w),'a');
+ assert.equal(suggest('Jean baggy.png',w),'');
+ w[0].image='personal';assert.equal(suggest('jean-noir.webp',w),'');
+});
+test('planning respects unavailable pieces, locks and preserved days',()=>{
+ const state={wardrobe,config:{},locks:{shoes:'s1'},memory:{}};
+ const days=dates();state.week=planWeek(state,days);
+ assert.equal(Object.keys(state.week).length,7);
+ for(const ids of Object.values(state.week)){assert.equal(ids[2],'s1');assert.ok(!ids.includes('v2'))}
+ const next=planWeek(state,days,days[1]);
+ assert.deepEqual(next[days[0]],state.week[days[0]]);
+ assert.notDeepEqual(next[days[1]],state.week[days[1]]);
+ assert.equal(resolveLook(next[days[0]],wardrobe.filter(g=>g.id!=='s1'),{},{}),null);
+});
