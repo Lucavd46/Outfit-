@@ -26,6 +26,7 @@ try {
  await page.locator('#nav').getByRole('button',{name:'Studio'}).click();
  await page.locator('[data-anchor=shoes]').selectOption({label:'TN rose'});
  assert.equal(await page.locator('.variant').count(),5);
+ await page.locator('#request').fill('soirée avec un jogging');await page.locator('#stylist button').click();assert.match(await page.locator('.piece').nth(1).innerText(),/Jogging gris/);await page.locator('[data-config=bottomType]').selectOption('auto');
  assert.match(await page.locator('.piece').nth(2).innerText(),/TN rose/);
  await page.locator('[data-swap=bottom]').click();
  await page.locator('[data-slot=bottom]').first().click();

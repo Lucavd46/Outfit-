@@ -14,3 +14,8 @@ test('empty wardrobe returns no results',()=>assert.deepEqual(generate([]),[]));
 test('swap preserves others and excludes unavailable',()=>{let o=generate(wardrobe)[0];assert.ok(alternatives(wardrobe,o,'outer',{},{}).every(x=>x.garment.status==='available'&&x.garment.id!==o.items.outer?.id))});
 test('neutral pair more coherent than clashing colors',()=>assert.ok(harmony('noir','rose')>harmony('rouge','bleu')));
 test('score bounded',()=>{const r=generate(wardrobe);assert.ok(r.every(o=>o.score>=0&&o.score<=100));assert.ok(scoreOutfit(r[0].items).reasons.length)});
+import {mask,infer,parseRequest} from '../src/studio.js';
+test('filename suggestions',()=>{assert.equal(infer('Jean baggy.jpg').category,'bottom');assert.equal(infer('Nike TN Atlanta').category,'shoes');assert.deepEqual(infer('IMG_56'),{})});
+test('connected matte preserves enclosed white print',()=>{const p=new Uint8ClampedArray(100).fill(255);for(const i of [6,7,8,11,13,16,17,18])p[i*4]=0;assert.ok(mask(p,5,5));assert.equal(p[3],0);assert.equal(p[51],255)});
+test('uniform photo left intact',()=>assert.equal(mask(new Uint8ClampedArray(100).fill(255),5,5),false));
+test('stylist filters and anchors only available items',()=>{const w=[{...wardrobe[6],name:'Nike TN Atlanta roses'}];const r=parseRequest('Soirée en jogging avec mes TN Atlanta',w);assert.equal(r.locks.shoes,'s1');assert.equal(r.config.occasion,'soirée');assert.equal(r.config.bottomType,'Jogging baggy');assert.ok(parseRequest('TN Atlanta',[]).error)});

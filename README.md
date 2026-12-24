@@ -1,6 +1,6 @@
 # FIT STUDIO
 
-Studio personnel de composition d’outfits à partir de son vrai dressing. MVP web/PWA, privé par conception : aucune inscription, aucun serveur de données ni API externe, les photos et tenues sont conservées dans IndexedDB sur le navigateur utilisé.
+Studio personnel de composition d’outfits à partir de son vrai dressing. PWA web/PWA, privé par conception : aucune inscription, aucun serveur de données ni API externe, les photos et tenues sont conservées dans IndexedDB sur le navigateur utilisé.
 
 ## Démarrer
 
@@ -31,8 +31,11 @@ Le moteur de classement est déterministe et sans dépendances. Les scores sont 
 ## Périmètre et limites de la première version
 
 - Pas de service payant ni d’envoi de photos.
-- La couleur est estimée depuis le centre de la photo, à confirmer. Les catégories, marques et styles sont renseignés manuellement. Les images sont redimensionnées, pas automatiquement détourées.
+- La couleur est estimée depuis le centre de la photo, à confirmer. Vérifier les catégories suggérées et les couleurs.
 - Le rendu est une composition de photos, pas une simulation portée.
-- La météo, le planning hebdomadaire, l’assistant conversationnel, le détourage IA, le try-on, les intégrations d’URL produit et la synchronisation multi-appareils sont à développer.
+- La météo, le planning hebdomadaire, le dialogue libre, le détourage IA, le try-on, les intégrations d’URL produit et la synchronisation multi-appareils sont à développer.
 - L’import de sauvegarde fusionne le dressing, sans supprimer les pièces locales.
 - Le site peut être servi statiquement ; le code public du dépôt ne contient aucune photo personnelle.
+
+## V0.2
+Le styliste local interprète des commandes simples en français (« soirée avec un jogging », « sans veste », « TN Atlanta », « full black ») et conserve les verrous actifs. Les palettes sont des préférences. Ce moteur à règles ne comprend pas les demandes libres complexes. Les noms de fichiers suggèrent une catégorie. Le détourage optionnel s'applique aux fonds unis contrastés et permet de restaurer la photo redimensionnée. L'import JSON récupère également les tenues et préférences. Tester avec Node 24, puis lancer le parcours mobile via GitHub Actions.
