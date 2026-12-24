@@ -10,3 +10,19 @@ jobs:
           node-version: '24'
       - run: npm test
       - run: node --check src/app.js && node --check src/store.js && node --check sw.js
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/mobile.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-studio
+          path: screenshots/
+          if-no-files-found: ignore
