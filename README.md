@@ -1,0 +1,38 @@
+# FIT STUDIO
+
+Studio personnel de composition d’outfits à partir de son vrai dressing. MVP web/PWA, privé par conception : aucune inscription, aucun serveur de données ni API externe, les photos et tenues sont conservées dans IndexedDB sur le navigateur utilisé.
+
+## Démarrer
+
+Node.js 20.11+ (24 recommandé).
+
+```sh
+npm start
+```
+
+Ouvrir http://localhost:4173. Pour l’installation Android et le fonctionnement hors connexion sur un téléphone, servir le site via HTTPS. Le serveur fourni sert uniquement les ressources de l’application.
+
+## Utilisation
+
+1. Dans **Dressing**, importer ses photos (une ou plusieurs à la fois). Confirmer leurs informations et leur disponibilité. Aucune tenue factice n’est initialement enregistrée.
+2. Dans **Studio**, renseigner l’occasion, le style, les catégories et éventuellement imposer des sneakers. Le moteur génère jusqu’à cinq tenues distinctes.
+3. Depuis chaque pièce : verrouiller, changer, ou partir d’elle depuis le dressing. Comparer les résultats, sauvegarder et exporter en PNG.
+4. Dans **Collection**, retrouver les tenues enregistrées. Les sauvegardes influencent légèrement le classement.
+5. Exporter une sauvegarde JSON régulièrement ; les données sont locales à chaque appareil/profil navigateur et ne se synchronisent pas.
+
+## Vérification
+
+```sh
+npm test
+```
+
+Le moteur de classement est déterministe et sans dépendances. Les scores sont des estimations heuristiques, et non une mesure scientifique. La recherche est bornée pour rester réactive.
+
+## Périmètre et limites de la première version
+
+- Pas de service payant ni d’envoi de photos.
+- La couleur est estimée depuis le centre de la photo, à confirmer. Les catégories, marques et styles sont renseignés manuellement. Les images sont redimensionnées, pas automatiquement détourées.
+- Le rendu est une composition de photos, pas une simulation portée.
+- La météo, le planning hebdomadaire, l’assistant conversationnel, le détourage IA, le try-on, les intégrations d’URL produit et la synchronisation multi-appareils sont à développer.
+- L’import de sauvegarde fusionne le dressing, sans supprimer les pièces locales.
+- Le site peut être servi statiquement ; le code public du dépôt ne contient aucune photo personnelle.
